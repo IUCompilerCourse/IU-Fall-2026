@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Passes on final-review-example.py</title>
+<style>
+  :root { --fs: 17px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, system-ui, sans-serif;
+          background: #fafaf7; color: #1d1d1b; }
+  nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px;
+         align-items: center; padding: 8px 16px; background: #fff;
+         border-bottom: 1px solid #ddd; font-size: 14px; }
+  nav select, nav button { font-size: 14px; padding: 3px 8px; }
+  nav .hint { color: #777; margin-left: auto; }
+  .slide { display: none; padding: 12px 16px 24px; }
+  .slide.on { display: block; }
+  h1 { font-size: 24px; margin: 4px 0; font-weight: 600; }
+  h1 .num { color: #999; font-weight: 400; margin-right: 6px; }
+  .note { margin: 2px 0 12px; font-size: 16px; color: #444; max-width: 70em; }
+  .ok, .bad, .same { font-size: 13px; font-weight: 500; padding: 2px 8px;
+                     border-radius: 10px; vertical-align: middle; }
+  .ok { background: #e3f1e6; color: #22662f; }
+  .bad { background: #f8e0de; color: #9b2218; }
+  .same { background: #eee; color: #555; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .col { min-width: 0; background: #fff; border: 1px solid #ddd;
+          border-radius: 6px; }
+  .col h2 { margin: 0; padding: 6px 12px; font-size: 14px; color: #555;
+             border-bottom: 1px solid #eee; font-family: ui-monospace, monospace; }
+  pre { margin: 0; padding: 8px 0; overflow-x: auto;
+         font: var(--fs)/1.4 ui-monospace, "SF Mono", Menlo, monospace; }
+  .ln { padding: 0 12px; white-space: pre; min-height: 1.4em; }
+  .chg { background: #fff3c4; }
+  .add { background: #dcf2df; }
+  .del { background: #fadcd9; }
+  .gap { background: repeating-linear-gradient(45deg, #fafafa 0 4px,
+          #f0f0f0 4px 8px); }
+  .ftabs { display: flex; gap: 6px; align-items: center; margin-bottom: 10px;
+           flex-wrap: wrap; }
+  .ftab { font: 14px ui-monospace, Menlo, monospace; padding: 4px 10px;
+          border: 1px solid #ccc; background: #fff; border-radius: 4px;
+          cursor: pointer; }
+  .ftab.on { background: #1d1d1b; color: #fff; border-color: #1d1d1b; }
+  .legend { margin-left: 16px; font-size: 13px; color: #444; }
+  .sw { display: inline-block; width: 12px; height: 12px; border: 1px solid #999;
+        border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  .fpane { display: none; }
+  .fpane.on { display: block; }
+  table.live { border-collapse: collapse; width: 100%; }
+  table.live th { text-align: left; font: 600 12px system-ui, sans-serif;
+                  color: #777; padding: 0 12px 4px; }
+  table.live td { padding: 0 12px; white-space: pre; vertical-align: top; }
+  table.live td:first-child { padding-left: 28px; }
+  table.live tr.lbl td { padding-left: 12px; padding-top: 6px; }
+  table.live tr.before td { color: #777; }
+  table.live td:last-child { color: #22558c; }
+  table.live tr.call { background: #fff3c4; }
+  .graph { padding: 8px; overflow: auto; }
+  .graph svg { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<nav>
+  <button id="prev">◀</button>
+  <select id="pick"><option value="1">1. shrink</option><option value="2">2. reveal_functions</option><option value="3">3. resolve</option><option value="4">4. check_bounds</option><option value="5">5. limit_functions</option><option value="6">6. expose_allocation</option><option value="7">7. remove_complex_operands</option><option value="8">8. explicate_control</option><option value="9">9. select_instructions</option><option value="10">10. liveness &amp; interference</option><option value="11">11. assign_homes</option><option value="12">12. patch_instructions</option><option value="13">13. prelude_and_conclusion</option></select>
+  <button id="next">▶</button>
+  <span>final-review-example.py · expected output: <code>55</code></span>
+  <button id="smaller">A−</button><button id="bigger">A+</button>
+  <span class="hint">← → to step · yellow changed · green added · red removed</span>
+</nav>
+
+<section class="slide" id="p1" data-name="shrink">
+  <header>
+    <h1><span class="num">1/13</span> shrink <span class="ok">output ✓</span></h1>
+    <p class="note">Removes <code>and</code> and <code>or</code>, and gathers the top-level statements into a <code>main</code> function.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>source</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return iterate(f, (n - 1), f(x))</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">  start = (0, 1,)</div><div class="ln">  n = input_int()</div><div class="ln">  p = iterate(fib_step, n, start)</div><div class="ln">  print(p[0])</div><div class="ln gap">&nbsp;</div></pre></div>
+    <div class="col"><h2>shrink</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return iterate(f, (n - 1), f(x))</div><div class="ln add">&nbsp;</div><div class="ln add">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = iterate(fib_step, n, start)</div><div class="ln">    print(p[0])</div><div class="ln add">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p2" data-name="reveal_functions">
+  <header>
+    <h1><span class="num">2/13</span> reveal_functions <span class="ok">output ✓</span></h1>
+    <p class="note">A name that refers to a top-level function becomes <code>FunRef(f, arity)</code>, shown as <code>{f}</code>.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>shrink</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln chg">      return iterate(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln chg">    p = iterate(fib_step, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>reveal_functions</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln chg">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln chg">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p3" data-name="resolve">
+  <header>
+    <h1><span class="num">3/13</span> resolve <span class="ok">output ✓</span> <span class="same">no change</span></h1>
+    <p class="note">Turns <code>len</code> and subscripts on lists into their array forms. (No lists here, so nothing changes.)</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>reveal_functions</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>resolve</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p4" data-name="check_bounds">
+  <header>
+    <h1><span class="num">4/13</span> check_bounds <span class="ok">output ✓</span> <span class="same">no change</span></h1>
+    <p class="note">Adds bounds checks to array accesses. (No arrays here, so nothing changes.)</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>resolve</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>check_bounds</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p5" data-name="limit_functions">
+  <header>
+    <h1><span class="num">5/13</span> limit_functions <span class="ok">output ✓</span> <span class="same">no change</span></h1>
+    <p class="note">A function with more than six parameters takes the extra ones in a tuple, and each call packs those arguments.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>check_bounds</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>limit_functions</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return (p[1], (p[0] + p[1]),)</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = (0, 1,)</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p6" data-name="expose_allocation">
+  <header>
+    <h1><span class="num">6/13</span> expose_allocation <span class="ok">output ✓</span></h1>
+    <p class="note">Tuple creation becomes an explicit <code>collect</code>, <code>allocate</code> and initialization.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>limit_functions</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">    return (p[1], (p[0] + p[1]),)</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln chg">    start = (0, 1,)</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>expose_allocation</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">    return {</div><div class="ln chg">      init.1 = p[1]</div><div class="ln chg">      init.2 = (p[0] + p[1])</div><div class="ln chg">      if (free_ptr + 24) &lt; fromspace_end:</div><div class="ln chg">      else:</div><div class="ln chg">        collect(24)</div><div class="ln chg">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.0[0] = init.1</div><div class="ln chg">      alloc.0[1] = init.2</div><div class="ln chg">      produce alloc.0</div><div class="ln chg">    }</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln">      return {iterate}(f, (n - 1), f(x))</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln chg">    start = {</div><div class="ln chg">      init.4 = 0</div><div class="ln chg">      init.5 = 1</div><div class="ln chg">      if (free_ptr + 24) &lt; fromspace_end:</div><div class="ln chg">      else:</div><div class="ln chg">        collect(24)</div><div class="ln chg">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.3[0] = init.4</div><div class="ln chg">      alloc.3[1] = init.5</div><div class="ln chg">      produce alloc.3</div><div class="ln chg">    }</div><div class="ln">    n = input_int()</div><div class="ln">    p = {iterate}({fib_step}, n, start)</div><div class="ln">    print(p[0])</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p7" data-name="remove_complex_operands">
+  <header>
+    <h1><span class="num">7/13</span> remove_complex_operands <span class="ok">output ✓</span></h1>
+    <p class="note">Arguments of calls and operators become atomic; calls of <code>FunRef</code>s go through a temporary.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>expose_allocation</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return {</div><div class="ln">      init.1 = p[1]</div><div class="ln chg">      init.2 = (p[0] + p[1])</div><div class="ln chg">      if (free_ptr + 24) &lt; fromspace_end:</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">      else:</div><div class="ln">        collect(24)</div><div class="ln">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.0[0] = init.1</div><div class="ln">      alloc.0[1] = init.2</div><div class="ln">      produce alloc.0</div><div class="ln">    }</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln chg">      return {iterate}(f, (n - 1), f(x))</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = {</div><div class="ln">      init.4 = 0</div><div class="ln">      init.5 = 1</div><div class="ln chg">      if (free_ptr + 24) &lt; fromspace_end:</div><div class="ln gap">&nbsp;</div><div class="ln">      else:</div><div class="ln">        collect(24)</div><div class="ln">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.3[0] = init.4</div><div class="ln">      alloc.3[1] = init.5</div><div class="ln">      produce alloc.3</div><div class="ln">    }</div><div class="ln">    n = input_int()</div><div class="ln chg">    p = {iterate}({fib_step}, n, start)</div><div class="ln chg">    print(p[0])</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">    return 0</div></pre></div>
+    <div class="col"><h2>remove_complex_operands</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    return {</div><div class="ln">      init.1 = p[1]</div><div class="ln chg">      tmp.6 = p[0]</div><div class="ln chg">      tmp.7 = p[1]</div><div class="ln chg">      init.2 = (tmp.6 + tmp.7)</div><div class="ln chg">      tmp.8 = (free_ptr + 24)</div><div class="ln chg">      if tmp.8 &lt; fromspace_end:</div><div class="ln">      else:</div><div class="ln">        collect(24)</div><div class="ln">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.0[0] = init.1</div><div class="ln">      alloc.0[1] = init.2</div><div class="ln">      produce alloc.0</div><div class="ln">    }</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">    if n == 0:</div><div class="ln">      return x</div><div class="ln">    else:</div><div class="ln chg">      fun.9 = {iterate}</div><div class="ln chg">      tmp.10 = (n - 1)</div><div class="ln chg">      tmp.11 = f(x)</div><div class="ln chg">      return fun.9(f, tmp.10, tmp.11)</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">    start = {</div><div class="ln">      init.4 = 0</div><div class="ln">      init.5 = 1</div><div class="ln chg">      tmp.12 = (free_ptr + 24)</div><div class="ln chg">      if tmp.12 &lt; fromspace_end:</div><div class="ln">      else:</div><div class="ln">        collect(24)</div><div class="ln">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.3[0] = init.4</div><div class="ln">      alloc.3[1] = init.5</div><div class="ln">      produce alloc.3</div><div class="ln">    }</div><div class="ln">    n = input_int()</div><div class="ln chg">    fun.13 = {iterate}</div><div class="ln chg">    fun.14 = {fib_step}</div><div class="ln chg">    p = fun.13(fun.14, n, start)</div><div class="ln chg">    tmp.15 = p[0]</div><div class="ln chg">    print(tmp.15)</div><div class="ln">    return 0</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p8" data-name="explicate_control">
+  <header>
+    <h1><span class="num">8/13</span> explicate_control <span class="ok">output ✓</span></h1>
+    <p class="note">Each function becomes a control-flow graph of blocks. A call in tail position becomes a <code>tail</code> call.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>remove_complex_operands</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">    return {</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">      init.1 = p[1]</div><div class="ln">      tmp.6 = p[0]</div><div class="ln">      tmp.7 = p[1]</div><div class="ln">      init.2 = (tmp.6 + tmp.7)</div><div class="ln">      tmp.8 = (free_ptr + 24)</div><div class="ln">      if tmp.8 &lt; fromspace_end:</div><div class="ln gap">&nbsp;</div><div class="ln">      else:</div><div class="ln chg">        collect(24)</div><div class="ln chg">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.0[0] = init.1</div><div class="ln chg">      alloc.0[1] = init.2</div><div class="ln chg">      produce alloc.0</div><div class="ln chg">    }</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">    if n == 0:</div><div class="ln gap">&nbsp;</div><div class="ln">      return x</div><div class="ln chg">    else:</div><div class="ln">      fun.9 = {iterate}</div><div class="ln">      tmp.10 = (n - 1)</div><div class="ln">      tmp.11 = f(x)</div><div class="ln chg">      return fun.9(f, tmp.10, tmp.11)</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln chg">    start = {</div><div class="ln chg">      init.4 = 0</div><div class="ln chg">      init.5 = 1</div><div class="ln chg">      tmp.12 = (free_ptr + 24)</div><div class="ln chg">      if tmp.12 &lt; fromspace_end:</div><div class="ln chg">      else:</div><div class="ln chg">        collect(24)</div><div class="ln">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.3[0] = init.4</div><div class="ln">      alloc.3[1] = init.5</div><div class="ln chg">      produce alloc.3</div><div class="ln chg">    }</div><div class="ln">    n = input_int()</div><div class="ln">    fun.13 = {iterate}</div><div class="ln">    fun.14 = {fib_step}</div><div class="ln">    p = fun.13(fun.14, n, start)</div><div class="ln">    tmp.15 = p[0]</div><div class="ln">    print(tmp.15)</div><div class="ln">    return 0</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div></pre></div>
+    <div class="col"><h2>explicate_control</h2><pre><div class="ln">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">block.16:</div><div class="ln chg">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.0[0] = init.1</div><div class="ln chg">      alloc.0[1] = init.2</div><div class="ln chg">      return alloc.0</div><div class="ln chg">block.17:</div><div class="ln chg">      collect(24)</div><div class="ln chg">      goto block.16</div><div class="ln chg">fib_step_start:</div><div class="ln">      init.1 = p[1]</div><div class="ln">      tmp.6 = p[0]</div><div class="ln">      tmp.7 = p[1]</div><div class="ln">      init.2 = (tmp.6 + tmp.7)</div><div class="ln">      tmp.8 = (free_ptr + 24)</div><div class="ln">      if tmp.8 &lt; fromspace_end:</div><div class="ln add">        goto block.16</div><div class="ln">      else:</div><div class="ln chg">        goto block.17</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln chg">block.18:</div><div class="ln chg">block.19:</div><div class="ln">      return x</div><div class="ln chg">block.20:</div><div class="ln">      fun.9 = {iterate}</div><div class="ln">      tmp.10 = (n - 1)</div><div class="ln">      tmp.11 = f(x)</div><div class="ln chg">      tail fun.9(f, tmp.10, tmp.11)</div><div class="ln chg">iterate_start:</div><div class="ln chg">      if n == 0:</div><div class="ln chg">        goto block.19</div><div class="ln chg">      else:</div><div class="ln chg">        goto block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln chg">block.21:</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln">      alloc.3[0] = init.4</div><div class="ln">      alloc.3[1] = init.5</div><div class="ln chg">      start = alloc.3</div><div class="ln gap">&nbsp;</div><div class="ln">      n = input_int()</div><div class="ln">      fun.13 = {iterate}</div><div class="ln">      fun.14 = {fib_step}</div><div class="ln">      p = fun.13(fun.14, n, start)</div><div class="ln">      tmp.15 = p[0]</div><div class="ln">      print(tmp.15)</div><div class="ln">      return 0</div><div class="ln add">block.22:</div><div class="ln add">      collect(24)</div><div class="ln add">      goto block.21</div><div class="ln add">main_start:</div><div class="ln add">      init.4 = 0</div><div class="ln add">      init.5 = 1</div><div class="ln add">      tmp.12 = (free_ptr + 24)</div><div class="ln add">      if tmp.12 &lt; fromspace_end:</div><div class="ln add">        goto block.21</div><div class="ln add">      else:</div><div class="ln add">        goto block.22</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p9" data-name="select_instructions">
+  <header>
+    <h1><span class="num">9/13</span> select_instructions <span class="ok">output ✓</span></h1>
+    <p class="note">Arguments move into <code>rdi, rsi, rdx, rcx, r8, r9</code>; calls become <code>callq *</code>, tail calls <code>TailJump</code>, and <code>FunRef</code> becomes <code>leaq</code>.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>explicate_control</h2><pre><div class="ln chg">  def fib_step(p : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln chg">      alloc.0 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.0[0] = init.1</div><div class="ln chg">      alloc.0[1] = init.2</div><div class="ln chg">      return alloc.0</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">block.17:</div><div class="ln chg">      collect(24)</div><div class="ln chg">      goto block.16</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">fib_step_start:</div><div class="ln chg">      init.1 = p[1]</div><div class="ln chg">      tmp.6 = p[0]</div><div class="ln chg">      tmp.7 = p[1]</div><div class="ln chg">      init.2 = (tmp.6 + tmp.7)</div><div class="ln chg">      tmp.8 = (free_ptr + 24)</div><div class="ln chg">      if tmp.8 &lt; fromspace_end:</div><div class="ln chg">        goto block.16</div><div class="ln chg">      else:</div><div class="ln chg">        goto block.17</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln chg">  def iterate(f : Callable[[tuple[int,int]], tuple[int,int]], n : int, x : tuple[int,int]) -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln chg">      return x</div><div class="ln gap">&nbsp;</div><div class="ln">block.20:</div><div class="ln chg">      fun.9 = {iterate}</div><div class="ln chg">      tmp.10 = (n - 1)</div><div class="ln chg">      tmp.11 = f(x)</div><div class="ln chg">      tail fun.9(f, tmp.10, tmp.11)</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">iterate_start:</div><div class="ln chg">      if n == 0:</div><div class="ln chg">        goto block.19</div><div class="ln chg">      else:</div><div class="ln chg">        goto block.20</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln chg">      alloc.3 = allocate(2,tuple[int,int])</div><div class="ln chg">      alloc.3[0] = init.4</div><div class="ln chg">      alloc.3[1] = init.5</div><div class="ln chg">      start = alloc.3</div><div class="ln chg">      n = input_int()</div><div class="ln chg">      fun.13 = {iterate}</div><div class="ln chg">      fun.14 = {fib_step}</div><div class="ln chg">      p = fun.13(fun.14, n, start)</div><div class="ln chg">      tmp.15 = p[0]</div><div class="ln chg">      print(tmp.15)</div><div class="ln chg">      return 0</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">block.22:</div><div class="ln chg">      collect(24)</div><div class="ln chg">      goto block.21</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">main_start:</div><div class="ln chg">      init.4 = 0</div><div class="ln chg">      init.5 = 1</div><div class="ln chg">      tmp.12 = (free_ptr + 24)</div><div class="ln chg">      if tmp.12 &lt; fromspace_end:</div><div class="ln chg">        goto block.21</div><div class="ln chg">      else:</div><div class="ln chg">        goto block.22</div></pre></div>
+    <div class="col"><h2>select_instructions</h2><pre><div class="ln chg">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln chg">      movq _free_ptr(%rip), %r11</div><div class="ln chg">      addq $24, _free_ptr(%rip)</div><div class="ln chg">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, alloc.0</div><div class="ln chg">      movq alloc.0, %r11</div><div class="ln chg">      movq init.1, 8(%r11)</div><div class="ln chg">      movq alloc.0, %r11</div><div class="ln chg">      movq init.2, 16(%r11)</div><div class="ln chg">      movq alloc.0, %rax</div><div class="ln chg">      jmp _fib_step_conclusion</div><div class="ln">block.17:</div><div class="ln chg">      movq %r15, %rdi</div><div class="ln chg">      movq $24, %rsi</div><div class="ln chg">      callq _collect</div><div class="ln chg">      jmp _block.16</div><div class="ln">fib_step_start:</div><div class="ln chg">      movq %rdi, p</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 16(%r11), init.1</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 8(%r11), tmp.6</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 16(%r11), tmp.7</div><div class="ln chg">      movq tmp.6, init.2</div><div class="ln chg">      addq tmp.7, init.2</div><div class="ln chg">      movq _free_ptr(%rip), tmp.8</div><div class="ln chg">      addq $24, tmp.8</div><div class="ln chg">      cmpq _fromspace_end(%rip), tmp.8</div><div class="ln chg">      jl _block.16</div><div class="ln chg">      jmp _block.17</div><div class="ln">&nbsp;</div><div class="ln chg">  def iterate() -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln chg">      movq x, %rax</div><div class="ln chg">      jmp _iterate_conclusion</div><div class="ln">block.20:</div><div class="ln chg">      leaq _iterate(%rip), fun.9</div><div class="ln chg">      movq n, tmp.10</div><div class="ln chg">      subq $1, tmp.10</div><div class="ln chg">      movq x, %rdi</div><div class="ln chg">      callq *f</div><div class="ln chg">      movq %rax, tmp.11</div><div class="ln chg">      movq f, %rdi</div><div class="ln chg">      movq tmp.10, %rsi</div><div class="ln chg">      movq tmp.11, %rdx</div><div class="ln chg">      tailjmp fun.9</div><div class="ln">iterate_start:</div><div class="ln chg">      movq %rdi, f</div><div class="ln chg">      movq %rsi, n</div><div class="ln chg">      movq %rdx, x</div><div class="ln chg">      cmpq $0, n</div><div class="ln chg">      je _block.19</div><div class="ln chg">      jmp _block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln chg">      movq _free_ptr(%rip), %r11</div><div class="ln chg">      addq $24, _free_ptr(%rip)</div><div class="ln chg">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, alloc.3</div><div class="ln chg">      movq alloc.3, %r11</div><div class="ln chg">      movq init.4, 8(%r11)</div><div class="ln chg">      movq alloc.3, %r11</div><div class="ln chg">      movq init.5, 16(%r11)</div><div class="ln chg">      movq alloc.3, start</div><div class="ln chg">      callq _read_int</div><div class="ln chg">      movq %rax, n</div><div class="ln chg">      leaq _iterate(%rip), fun.13</div><div class="ln chg">      leaq _fib_step(%rip), fun.14</div><div class="ln chg">      movq fun.14, %rdi</div><div class="ln chg">      movq n, %rsi</div><div class="ln chg">      movq start, %rdx</div><div class="ln chg">      callq *fun.13</div><div class="ln chg">      movq %rax, p</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 8(%r11), tmp.15</div><div class="ln chg">      movq tmp.15, %rdi</div><div class="ln chg">      callq _print_int</div><div class="ln chg">      movq $0, %rax</div><div class="ln chg">      jmp _main_conclusion</div><div class="ln">block.22:</div><div class="ln chg">      movq %r15, %rdi</div><div class="ln chg">      movq $24, %rsi</div><div class="ln chg">      callq _collect</div><div class="ln chg">      jmp _block.21</div><div class="ln">main_start:</div><div class="ln chg">      movq $0, init.4</div><div class="ln chg">      movq $1, init.5</div><div class="ln chg">      movq _free_ptr(%rip), tmp.12</div><div class="ln chg">      addq $24, tmp.12</div><div class="ln chg">      cmpq _fromspace_end(%rip), tmp.12</div><div class="ln chg">      jl _block.21</div><div class="ln chg">      jmp _block.22</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p10" data-name="liveness">
+  <header>
+    <h1><span class="num">10/13</span> liveness and interference
+      <span class="same">inside assign_homes</span></h1>
+    <p class="note">Before coloring, <code>assign_homes</code> computes the live
+      variables after each instruction and builds the interference graph.
+      A call writes every caller-saved register, so a variable live across a call
+      interferes with all of them; a tuple live across a call also interferes with
+      the callee-saved registers, so it goes on the root stack. A box labeled
+      <i>all caller-saved</i> or <i>all callee-saved</i> stands for every register
+      in that group. Each variable is labeled with the home that coloring chose.
+      Registers that are never allocated (<code>rax rsp rbp r11 r15</code>) are omitted.</p>
+    <div class="ftabs"><button class="ftab on" data-f="fib_step">fib_step</button><button class="ftab" data-f="iterate">iterate</button><button class="ftab" data-f="main">main</button> <span class="legend"><span class="sw" style="background:#d6e6f7"></span>caller-saved register <span class="sw" style="background:#fbe0c3"></span>callee-saved register <span class="sw" style="background:#e4e4e4"></span>stack <span class="sw" style="background:#e6dcf3"></span>root stack </span></div>
+  </header>
+  
+    <div class="fpane on" data-f="fib_step">
+      <div class="cols">
+        <div class="col"><h2>uncover_live: fib_step</h2><pre><table class="live"><tr><th>instruction</th><th>live after</th></tr><tr class="lbl"><td colspan="2">block.16:</td></tr><tr class="before"><td></td><td>{init.1, init.2, %rsp}</td></tr><tr><td>movq _free_ptr(%rip), %r11</td><td>{init.1, init.2, %rsp}</td></tr><tr><td>addq $24, _free_ptr(%rip)</td><td>{init.1, init.2, %rsp}</td></tr><tr><td>movq $5, 0(%r11)</td><td>{init.1, init.2, %r11, %rsp}</td></tr><tr><td>movq %r11, alloc.0</td><td>{alloc.0, init.1, init.2, %rsp}</td></tr><tr><td>movq alloc.0, %r11</td><td>{alloc.0, init.1, init.2, %rsp}</td></tr><tr><td>movq init.1, 8(%r11)</td><td>{alloc.0, init.2, %rsp}</td></tr><tr><td>movq alloc.0, %r11</td><td>{alloc.0, init.2, %rsp}</td></tr><tr><td>movq init.2, 16(%r11)</td><td>{alloc.0, %rsp}</td></tr><tr><td>movq alloc.0, %rax</td><td>{%rax, %rsp}</td></tr><tr><td>jmp _fib_step_conclusion</td><td>{%rax, %rsp}</td></tr><tr class="lbl"><td colspan="2">block.17:</td></tr><tr class="before"><td></td><td>{init.1, init.2, %r15, %rsp}</td></tr><tr><td>movq %r15, %rdi</td><td>{init.1, init.2, %rdi, %rsp}</td></tr><tr><td>movq $24, %rsi</td><td>{init.1, init.2, %rdi, %rsi, %rsp}</td></tr><tr class="call"><td>callq _collect</td><td>{init.1, init.2, %rsp}</td></tr><tr><td>jmp _block.16</td><td>{init.1, init.2, %rsp}</td></tr><tr class="lbl"><td colspan="2">fib_step_start:</td></tr><tr class="before"><td></td><td>{%r15, %rdi, %rsp}</td></tr><tr><td>movq %rdi, p</td><td>{p, %r15, %rsp}</td></tr><tr><td>movq p, %r11</td><td>{p, %r11, %r15, %rsp}</td></tr><tr><td>movq 16(%r11), init.1</td><td>{init.1, p, %r15, %rsp}</td></tr><tr><td>movq p, %r11</td><td>{init.1, p, %r11, %r15, %rsp}</td></tr><tr><td>movq 8(%r11), tmp.6</td><td>{init.1, p, tmp.6, %r15, %rsp}</td></tr><tr><td>movq p, %r11</td><td>{init.1, tmp.6, %r11, %r15, %rsp}</td></tr><tr><td>movq 16(%r11), tmp.7</td><td>{init.1, tmp.6, tmp.7, %r15, %rsp}</td></tr><tr><td>movq tmp.6, init.2</td><td>{init.1, init.2, tmp.7, %r15, %rsp}</td></tr><tr><td>addq tmp.7, init.2</td><td>{init.1, init.2, %r15, %rsp}</td></tr><tr><td>movq _free_ptr(%rip), tmp.8</td><td>{init.1, init.2, tmp.8, %r15, %rsp}</td></tr><tr><td>addq $24, tmp.8</td><td>{init.1, init.2, tmp.8, %r15, %rsp}</td></tr><tr><td>cmpq _fromspace_end(%rip), tmp.8</td><td>{init.1, init.2, %r15, %rsp}</td></tr><tr><td>jl _block.16</td><td>{init.1, init.2, %r15, %rsp}</td></tr><tr><td>jmp _block.17</td><td>{init.1, init.2, %r15, %rsp}</td></tr></table></pre></div>
+        <div class="col"><h2>build_interference: fib_step</h2><div class="graph"><svg width="814pt" height="893pt"
+ viewBox="0.00 0.00 813.87 893.27" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 889.27)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-889.27 809.87,-889.27 809.87,4 -4,4"/>
+<!-- alloc.0 -->
+<g id="node1" class="node">
+<title>alloc.0</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="41.2" cy="-387.32" rx="41.2" ry="27.41"/>
+<text text-anchor="middle" x="41.2" y="-391.47" font-family="Menlo" font-size="13.00">alloc.0</text>
+<text text-anchor="middle" x="41.2" y="-374.97" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.1 -->
+<g id="node2" class="node">
+<title>init.1</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="467.42" cy="-442.94" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="467.42" y="-447.09" font-family="Menlo" font-size="13.00">init.1</text>
+<text text-anchor="middle" x="467.42" y="-430.59" font-family="Menlo" font-size="13.00">%r12</text>
+</g>
+<!-- alloc.0&#45;&#45;init.1 -->
+<g id="edge3" class="edge">
+<title>alloc.0&#45;&#45;init.1</title>
+<path fill="none" stroke="#666666" d="M82.06,-392.65C165.31,-403.51 353.26,-428.04 431.84,-438.3"/>
+</g>
+<!-- init.2 -->
+<g id="node3" class="node">
+<title>init.2</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="305.17" cy="-261.06" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="305.17" y="-265.21" font-family="Menlo" font-size="13.00">init.2</text>
+<text text-anchor="middle" x="305.17" y="-248.71" font-family="Menlo" font-size="13.00">%rbx</text>
+</g>
+<!-- alloc.0&#45;&#45;init.2 -->
+<g id="edge4" class="edge">
+<title>alloc.0&#45;&#45;init.2</title>
+<path fill="none" stroke="#666666" d="M74.9,-371.2C126.6,-346.47 224.73,-299.53 274.53,-275.71"/>
+</g>
+<!-- init.1&#45;&#45;init.2 -->
+<g id="edge5" class="edge">
+<title>init.1&#45;&#45;init.2</title>
+<path fill="none" stroke="#666666" d="M447.2,-420.27C416.11,-385.42 356.89,-319.04 325.64,-284.01"/>
+</g>
+<!-- p -->
+<g id="node4" class="node">
+<title>p</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="508.46" cy="-857.86" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="508.46" y="-862.01" font-family="Menlo" font-size="13.00">p</text>
+<text text-anchor="middle" x="508.46" y="-845.51" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.1&#45;&#45;p -->
+<g id="edge6" class="edge">
+<title>init.1&#45;&#45;p</title>
+<path fill="none" stroke="#666666" d="M470.15,-470.48C477.6,-545.87 498.28,-754.95 505.73,-830.32"/>
+</g>
+<!-- tmp.6 -->
+<g id="node5" class="node">
+<title>tmp.6</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="688.25" cy="-680.6" rx="30.59" ry="27.41"/>
+<text text-anchor="middle" x="688.25" y="-684.75" font-family="Menlo" font-size="13.00">tmp.6</text>
+<text text-anchor="middle" x="688.25" y="-668.25" font-family="Menlo" font-size="13.00">%rdx</text>
+</g>
+<!-- init.1&#45;&#45;tmp.6 -->
+<g id="edge7" class="edge">
+<title>init.1&#45;&#45;tmp.6</title>
+<path fill="none" stroke="#666666" d="M488.2,-465.3C530.71,-511.06 627.13,-614.83 668.64,-659.5"/>
+</g>
+<!-- tmp.7 -->
+<g id="node6" class="node">
+<title>tmp.7</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="293.05" cy="-652.18" rx="30.59" ry="27.41"/>
+<text text-anchor="middle" x="293.05" y="-656.33" font-family="Menlo" font-size="13.00">tmp.7</text>
+<text text-anchor="middle" x="293.05" y="-639.83" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.1&#45;&#45;tmp.7 -->
+<g id="edge8" class="edge">
+<title>init.1&#45;&#45;tmp.7</title>
+<path fill="none" stroke="#666666" d="M448.1,-466.13C414.31,-506.67 344.95,-589.9 311.67,-629.84"/>
+</g>
+<!-- tmp.8 -->
+<g id="node7" class="node">
+<title>tmp.8</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="431.76" cy="-27.41" rx="30.59" ry="27.41"/>
+<text text-anchor="middle" x="431.76" y="-31.56" font-family="Menlo" font-size="13.00">tmp.8</text>
+<text text-anchor="middle" x="431.76" y="-15.06" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.1&#45;&#45;tmp.8 -->
+<g id="edge9" class="edge">
+<title>init.1&#45;&#45;tmp.8</title>
+<path fill="none" stroke="#666666" d="M465.06,-415.35C458.58,-339.86 440.61,-130.47 434.13,-54.98"/>
+</g>
+<!-- init.2&#45;&#45;tmp.7 -->
+<g id="edge10" class="edge">
+<title>init.2&#45;&#45;tmp.7</title>
+<path fill="none" stroke="#666666" d="M304.3,-288.87C302.08,-360.86 296.13,-552.67 293.91,-624.51"/>
+</g>
+<!-- init.2&#45;&#45;tmp.8 -->
+<g id="edge11" class="edge">
+<title>init.2&#45;&#45;tmp.8</title>
+<path fill="none" stroke="#666666" d="M318.96,-235.61C343.37,-190.55 393.92,-97.26 418.18,-52.47"/>
+</g>
+<!-- p&#45;&#45;tmp.6 -->
+<g id="edge12" class="edge">
+<title>p&#45;&#45;tmp.6</title>
+<path fill="none" stroke="#666666" d="M528.04,-838.55C562.26,-804.81 632.62,-735.44 667.58,-700.97"/>
+</g>
+<!-- tmp.6&#45;&#45;tmp.7 -->
+<g id="edge13" class="edge">
+<title>tmp.6&#45;&#45;tmp.7</title>
+<path fill="none" stroke="#666666" d="M657.57,-678.39C583.94,-673.1 397.87,-659.72 323.99,-654.4"/>
+</g>
+<!-- all caller&#45;saved -->
+<g id="node8" class="node">
+<title>all caller&#45;saved</title>
+<polygon fill="#d6e6f7" stroke="black" stroke-width="2" points="805.87,-231.37 612.61,-231.37 612.61,-192.61 805.87,-192.61 805.87,-231.37"/>
+<text text-anchor="middle" x="709.24" y="-216.14" font-family="Menlo" font-size="13.00">all caller&#45;saved</text>
+<text text-anchor="middle" x="709.24" y="-199.64" font-family="Menlo" font-size="13.00">rcx rdx rsi rdi r8 r9 r10</text>
+</g>
+<!-- all caller&#45;saved&#45;&#45;init.1 -->
+<g id="edge1" class="edge">
+<title>all caller&#45;saved&#45;&#45;init.1</title>
+<path fill="none" stroke="#666666" d="M688.2,-232.08C642.93,-275.32 536.59,-376.88 489.98,-421.39"/>
+</g>
+<!-- all caller&#45;saved&#45;&#45;init.2 -->
+<g id="edge2" class="edge">
+<title>all caller&#45;saved&#45;&#45;init.2</title>
+<path fill="none" stroke="#666666" d="M611.68,-223.84C524.34,-234.44 401.05,-249.42 340.93,-256.72"/>
+</g>
+</g>
+</svg>
+</div></div>
+      </div>
+    </div>
+    <div class="fpane" data-f="iterate">
+      <div class="cols">
+        <div class="col"><h2>uncover_live: iterate</h2><pre><table class="live"><tr><th>instruction</th><th>live after</th></tr><tr class="lbl"><td colspan="2">block.18:</td></tr><tr class="lbl"><td colspan="2">block.19:</td></tr><tr class="before"><td></td><td>{x, %rsp}</td></tr><tr><td>movq x, %rax</td><td>{%rax, %rsp}</td></tr><tr><td>jmp _iterate_conclusion</td><td>{%rax, %rsp}</td></tr><tr class="lbl"><td colspan="2">block.20:</td></tr><tr class="before"><td></td><td>{f, n, x, %rax}</td></tr><tr><td>leaq _iterate(%rip), fun.9</td><td>{f, fun.9, n, x, %rax}</td></tr><tr><td>movq n, tmp.10</td><td>{f, fun.9, tmp.10, x, %rax}</td></tr><tr><td>subq $1, tmp.10</td><td>{f, fun.9, tmp.10, x, %rax}</td></tr><tr><td>movq x, %rdi</td><td>{f, fun.9, tmp.10, %rax, %rdi}</td></tr><tr class="call"><td>callq *f</td><td>{f, fun.9, tmp.10, %rax}</td></tr><tr><td>movq %rax, tmp.11</td><td>{f, fun.9, tmp.10, tmp.11}</td></tr><tr><td>movq f, %rdi</td><td>{fun.9, tmp.10, tmp.11, %rdi}</td></tr><tr><td>movq tmp.10, %rsi</td><td>{fun.9, tmp.11, %rdi, %rsi}</td></tr><tr><td>movq tmp.11, %rdx</td><td>{fun.9, %rdi, %rdx, %rsi}</td></tr><tr class="call"><td>tailjmp fun.9</td><td>{}</td></tr><tr class="lbl"><td colspan="2">iterate_start:</td></tr><tr class="before"><td></td><td>{%rax, %rdi, %rdx, %rsi, %rsp}</td></tr><tr><td>movq %rdi, f</td><td>{f, %rax, %rdx, %rsi, %rsp}</td></tr><tr><td>movq %rsi, n</td><td>{f, n, %rax, %rdx, %rsp}</td></tr><tr><td>movq %rdx, x</td><td>{f, n, x, %rax, %rsp}</td></tr><tr><td>cmpq $0, n</td><td>{f, n, x, %rax, %rsp}</td></tr><tr><td>je _block.19</td><td>{f, n, x, %rax, %rsp}</td></tr><tr><td>jmp _block.20</td><td>{f, n, x, %rax, %rsp}</td></tr></table></pre></div>
+        <div class="col"><h2>build_interference: iterate</h2><div class="graph"><svg width="904pt" height="992pt"
+ viewBox="0.00 0.00 903.91 991.86" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 987.86)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-987.86 899.91,-987.86 899.91,4 -4,4"/>
+<!-- f -->
+<g id="node1" class="node">
+<title>f</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="267.07" cy="-610.99" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="267.07" y="-615.14" font-family="Menlo" font-size="13.00">f</text>
+<text text-anchor="middle" x="267.07" y="-598.64" font-family="Menlo" font-size="13.00">%rbx</text>
+</g>
+<!-- fun.9 -->
+<g id="node2" class="node">
+<title>fun.9</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="369.87" cy="-524.55" rx="30.59" ry="27.41"/>
+<text text-anchor="middle" x="369.87" y="-528.7" font-family="Menlo" font-size="13.00">fun.9</text>
+<text text-anchor="middle" x="369.87" y="-512.2" font-family="Menlo" font-size="13.00">%r12</text>
+</g>
+<!-- f&#45;&#45;fun.9 -->
+<g id="edge4" class="edge">
+<title>f&#45;&#45;fun.9</title>
+<path fill="none" stroke="#666666" d="M287.88,-593.5C305.12,-578.99 329.6,-558.41 347.31,-543.51"/>
+</g>
+<!-- n -->
+<g id="node3" class="node">
+<title>n</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="207.41" cy="-297.28" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="207.41" y="-301.43" font-family="Menlo" font-size="13.00">n</text>
+<text text-anchor="middle" x="207.41" y="-284.93" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- f&#45;&#45;n -->
+<g id="edge5" class="edge">
+<title>f&#45;&#45;n</title>
+<path fill="none" stroke="#666666" d="M261.88,-583.7C250.57,-524.22 223.81,-383.5 212.55,-324.28"/>
+</g>
+<!-- tmp.10 -->
+<g id="node4" class="node">
+<title>tmp.10</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="326.36" cy="-799.33" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="326.36" y="-803.48" font-family="Menlo" font-size="13.00">tmp.10</text>
+<text text-anchor="middle" x="326.36" y="-786.98" font-family="Menlo" font-size="13.00">%r13</text>
+</g>
+<!-- f&#45;&#45;tmp.10 -->
+<g id="edge6" class="edge">
+<title>f&#45;&#45;tmp.10</title>
+<path fill="none" stroke="#666666" d="M275.32,-637.18C286.55,-672.86 306.55,-736.41 317.9,-772.45"/>
+</g>
+<!-- tmp.11 -->
+<g id="node5" class="node">
+<title>tmp.11</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="590.39" cy="-697.81" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="590.39" y="-701.96" font-family="Menlo" font-size="13.00">tmp.11</text>
+<text text-anchor="middle" x="590.39" y="-685.46" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- f&#45;&#45;tmp.11 -->
+<g id="edge7" class="edge">
+<title>f&#45;&#45;tmp.11</title>
+<path fill="none" stroke="#666666" d="M293.53,-618.1C351.82,-633.75 491.27,-671.2 556.13,-688.61"/>
+</g>
+<!-- x -->
+<g id="node6" class="node">
+<title>x</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="74.13" cy="-523.85" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="74.13" y="-528" font-family="Menlo" font-size="13.00">x</text>
+<text text-anchor="middle" x="74.13" y="-511.5" font-family="Menlo" font-size="13.00">%rdx</text>
+</g>
+<!-- f&#45;&#45;x -->
+<g id="edge8" class="edge">
+<title>f&#45;&#45;x</title>
+<path fill="none" stroke="#666666" d="M242.25,-599.78C205.3,-583.09 136.24,-551.9 99.17,-535.16"/>
+</g>
+<!-- fun.9&#45;&#45;n -->
+<g id="edge9" class="edge">
+<title>fun.9&#45;&#45;n</title>
+<path fill="none" stroke="#666666" d="M353.09,-501.08C321.64,-457.08 254.19,-362.73 223.37,-319.61"/>
+</g>
+<!-- fun.9&#45;&#45;tmp.10 -->
+<g id="edge10" class="edge">
+<title>fun.9&#45;&#45;tmp.10</title>
+<path fill="none" stroke="#666666" d="M365.49,-552.15C357.16,-604.82 339.06,-719.08 330.73,-771.74"/>
+</g>
+<!-- fun.9&#45;&#45;tmp.11 -->
+<g id="edge11" class="edge">
+<title>fun.9&#45;&#45;tmp.11</title>
+<path fill="none" stroke="#666666" d="M393.05,-542.76C434.74,-575.52 522.03,-644.1 565.16,-677.99"/>
+</g>
+<!-- fun.9&#45;&#45;x -->
+<g id="edge12" class="edge">
+<title>fun.9&#45;&#45;x</title>
+<path fill="none" stroke="#666666" d="M339.05,-524.47C281.06,-524.34 156.58,-524.04 101.41,-523.91"/>
+</g>
+<!-- n&#45;&#45;x -->
+<g id="edge14" class="edge">
+<title>n&#45;&#45;x</title>
+<path fill="none" stroke="#666666" d="M193.4,-321.1C167.8,-364.61 113.76,-456.48 88.15,-500.01"/>
+</g>
+<!-- reg rdx -->
+<g id="node9" class="node">
+<title>reg rdx</title>
+<polygon fill="#d6e6f7" stroke="black" points="157.27,-36 103.27,-36 103.27,0 157.27,0 157.27,-36"/>
+<text text-anchor="middle" x="130.27" y="-13.9" font-family="Menlo" font-size="13.00">%rdx</text>
+</g>
+<!-- n&#45;&#45;reg rdx -->
+<g id="edge13" class="edge">
+<title>n&#45;&#45;reg rdx</title>
+<path fill="none" stroke="#666666" d="M200.01,-270.5C184.44,-214.12 148.61,-84.4 135.33,-36.35"/>
+</g>
+<!-- tmp.10&#45;&#45;tmp.11 -->
+<g id="edge17" class="edge">
+<title>tmp.10&#45;&#45;tmp.11</title>
+<path fill="none" stroke="#666666" d="M358.73,-786.88C409.55,-767.34 507.44,-729.7 558.16,-710.2"/>
+</g>
+<!-- tmp.10&#45;&#45;x -->
+<g id="edge18" class="edge">
+<title>tmp.10&#45;&#45;x</title>
+<path fill="none" stroke="#666666" d="M305.72,-776.78C257.6,-724.23 138.57,-594.23 92.63,-544.06"/>
+</g>
+<!-- all caller&#45;saved -->
+<g id="node7" class="node">
+<title>all caller&#45;saved</title>
+<polygon fill="#d6e6f7" stroke="black" stroke-width="2" points="193.26,-833.89 0,-833.89 0,-795.13 193.26,-795.13 193.26,-833.89"/>
+<text text-anchor="middle" x="96.63" y="-818.66" font-family="Menlo" font-size="13.00">all caller&#45;saved</text>
+<text text-anchor="middle" x="96.63" y="-802.16" font-family="Menlo" font-size="13.00">rcx rdx rsi rdi r8 r9 r10</text>
+</g>
+<!-- all caller&#45;saved&#45;&#45;f -->
+<g id="edge1" class="edge">
+<title>all caller&#45;saved&#45;&#45;f</title>
+<path fill="none" stroke="#666666" d="M113.6,-794.25C146.01,-755.54 216.46,-671.43 249.41,-632.08"/>
+</g>
+<!-- all caller&#45;saved&#45;&#45;fun.9 -->
+<g id="edge2" class="edge">
+<title>all caller&#45;saved&#45;&#45;fun.9</title>
+<path fill="none" stroke="#666666" d="M120.79,-794.34C158.64,-762.19 233.41,-696.52 289.35,-633.57 313.89,-605.96 338.61,-571.21 354.06,-548.46"/>
+</g>
+<!-- all caller&#45;saved&#45;&#45;tmp.10 -->
+<g id="edge3" class="edge">
+<title>all caller&#45;saved&#45;&#45;tmp.10</title>
+<path fill="none" stroke="#666666" d="M194.06,-808.07C228.17,-805.81 264.39,-803.42 290.3,-801.71"/>
+</g>
+<!-- reg rdi -->
+<g id="node8" class="node">
+<title>reg rdi</title>
+<polygon fill="#d6e6f7" stroke="black" points="777.93,-983.86 723.93,-983.86 723.93,-947.86 777.93,-947.86 777.93,-983.86"/>
+<text text-anchor="middle" x="750.93" y="-961.76" font-family="Menlo" font-size="13.00">%rdi</text>
+</g>
+<!-- reg rdi&#45;&#45;tmp.11 -->
+<g id="edge15" class="edge">
+<title>reg rdi&#45;&#45;tmp.11</title>
+<path fill="none" stroke="#666666" d="M739.89,-947.44C711.77,-900.48 637.37,-776.26 605.37,-722.83"/>
+</g>
+<!-- reg rsi -->
+<g id="node10" class="node">
+<title>reg rsi</title>
+<polygon fill="#d6e6f7" stroke="black" points="895.91,-577.24 841.91,-577.24 841.91,-541.24 895.91,-541.24 895.91,-577.24"/>
+<text text-anchor="middle" x="868.91" y="-555.14" font-family="Menlo" font-size="13.00">%rsi</text>
+</g>
+<!-- reg rsi&#45;&#45;tmp.11 -->
+<g id="edge16" class="edge">
+<title>reg rsi&#45;&#45;tmp.11</title>
+<path fill="none" stroke="#666666" d="M841.44,-572.9C789.01,-598.99 675.07,-655.68 620.59,-682.79"/>
+</g>
+</g>
+</svg>
+</div></div>
+      </div>
+    </div>
+    <div class="fpane" data-f="main">
+      <div class="cols">
+        <div class="col"><h2>uncover_live: main</h2><pre><table class="live"><tr><th>instruction</th><th>live after</th></tr><tr class="lbl"><td colspan="2">block.21:</td></tr><tr class="before"><td></td><td>{init.4, init.5, %rax, %rsp}</td></tr><tr><td>movq _free_ptr(%rip), %r11</td><td>{init.4, init.5, %rax, %rsp}</td></tr><tr><td>addq $24, _free_ptr(%rip)</td><td>{init.4, init.5, %rax, %rsp}</td></tr><tr><td>movq $5, 0(%r11)</td><td>{init.4, init.5, %r11, %rax, %rsp}</td></tr><tr><td>movq %r11, alloc.3</td><td>{alloc.3, init.4, init.5, %rax, %rsp}</td></tr><tr><td>movq alloc.3, %r11</td><td>{alloc.3, init.4, init.5, %rax, %rsp}</td></tr><tr><td>movq init.4, 8(%r11)</td><td>{alloc.3, init.5, %rax, %rsp}</td></tr><tr><td>movq alloc.3, %r11</td><td>{alloc.3, init.5, %rax, %rsp}</td></tr><tr><td>movq init.5, 16(%r11)</td><td>{alloc.3, %rax, %rsp}</td></tr><tr><td>movq alloc.3, start</td><td>{start, %rax, %rsp}</td></tr><tr class="call"><td>callq _read_int</td><td>{start, %rax, %rsp}</td></tr><tr><td>movq %rax, n</td><td>{n, start, %rax, %rsp}</td></tr><tr><td>leaq _iterate(%rip), fun.13</td><td>{fun.13, n, start, %rax, %rsp}</td></tr><tr><td>leaq _fib_step(%rip), fun.14</td><td>{fun.13, fun.14, n, start, %rax, %rsp}</td></tr><tr><td>movq fun.14, %rdi</td><td>{fun.13, n, start, %rax, %rdi, %rsp}</td></tr><tr><td>movq n, %rsi</td><td>{fun.13, start, %rax, %rdi, %rsi, %rsp}</td></tr><tr><td>movq start, %rdx</td><td>{fun.13, %rax, %rdi, %rdx, %rsi, %rsp}</td></tr><tr class="call"><td>callq *fun.13</td><td>{%rax, %rsp}</td></tr><tr><td>movq %rax, p</td><td>{p, %rsp}</td></tr><tr><td>movq p, %r11</td><td>{%r11, %rsp}</td></tr><tr><td>movq 8(%r11), tmp.15</td><td>{tmp.15, %rsp}</td></tr><tr><td>movq tmp.15, %rdi</td><td>{%rdi, %rsp}</td></tr><tr class="call"><td>callq _print_int</td><td>{%rsp}</td></tr><tr><td>movq $0, %rax</td><td>{%rax, %rsp}</td></tr><tr><td>jmp _main_conclusion</td><td>{%rax, %rsp}</td></tr><tr class="lbl"><td colspan="2">block.22:</td></tr><tr class="before"><td></td><td>{init.4, init.5, %r15, %rax, %rsp}</td></tr><tr><td>movq %r15, %rdi</td><td>{init.4, init.5, %rax, %rdi, %rsp}</td></tr><tr><td>movq $24, %rsi</td><td>{init.4, init.5, %rax, %rdi, %rsi, %rsp}</td></tr><tr class="call"><td>callq _collect</td><td>{init.4, init.5, %rax, %rsp}</td></tr><tr><td>jmp _block.21</td><td>{init.4, init.5, %rax, %rsp}</td></tr><tr class="lbl"><td colspan="2">main_start:</td></tr><tr class="before"><td></td><td>{%r15, %rax, %rsp}</td></tr><tr><td>movq $0, init.4</td><td>{init.4, %r15, %rax, %rsp}</td></tr><tr><td>movq $1, init.5</td><td>{init.4, init.5, %r15, %rax, %rsp}</td></tr><tr><td>movq _free_ptr(%rip), tmp.12</td><td>{init.4, init.5, tmp.12, %r15, %rax, %rsp}</td></tr><tr><td>addq $24, tmp.12</td><td>{init.4, init.5, tmp.12, %r15, %rax, %rsp}</td></tr><tr><td>cmpq _fromspace_end(%rip), tmp.12</td><td>{init.4, init.5, %r15, %rax, %rsp}</td></tr><tr><td>jl _block.21</td><td>{init.4, init.5, %r15, %rax, %rsp}</td></tr><tr><td>jmp _block.22</td><td>{init.4, init.5, %r15, %rax, %rsp}</td></tr></table></pre></div>
+        <div class="col"><h2>build_interference: main</h2><div class="graph"><svg width="663pt" height="1052pt"
+ viewBox="0.00 0.00 663.36 1051.62" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 1047.62)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-1047.62 659.36,-1047.62 659.36,4 -4,4"/>
+<!-- alloc.3 -->
+<g id="node1" class="node">
+<title>alloc.3</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="301.92" cy="-1016.22" rx="41.2" ry="27.41"/>
+<text text-anchor="middle" x="301.92" y="-1020.37" font-family="Menlo" font-size="13.00">alloc.3</text>
+<text text-anchor="middle" x="301.92" y="-1003.87" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.4 -->
+<g id="node4" class="node">
+<title>init.4</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="327.97" cy="-848.19" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="327.97" y="-852.34" font-family="Menlo" font-size="13.00">init.4</text>
+<text text-anchor="middle" x="327.97" y="-835.84" font-family="Menlo" font-size="13.00">%rbx</text>
+</g>
+<!-- alloc.3&#45;&#45;init.4 -->
+<g id="edge5" class="edge">
+<title>alloc.3&#45;&#45;init.4</title>
+<path fill="none" stroke="#666666" d="M306.22,-988.47C311.06,-957.25 318.88,-906.83 323.7,-875.7"/>
+</g>
+<!-- init.5 -->
+<g id="node5" class="node">
+<title>init.5</title>
+<ellipse fill="#fbe0c3" stroke="black" cx="459.41" cy="-824.53" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="459.41" y="-828.68" font-family="Menlo" font-size="13.00">init.5</text>
+<text text-anchor="middle" x="459.41" y="-812.18" font-family="Menlo" font-size="13.00">%r12</text>
+</g>
+<!-- alloc.3&#45;&#45;init.5 -->
+<g id="edge6" class="edge">
+<title>alloc.3&#45;&#45;init.5</title>
+<path fill="none" stroke="#666666" d="M321.87,-991.94C352.33,-954.87 410.06,-884.6 440.12,-848.01"/>
+</g>
+<!-- fun.13 -->
+<g id="node2" class="node">
+<title>fun.13</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="377.37" cy="-203.93" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="377.37" y="-208.08" font-family="Menlo" font-size="13.00">fun.13</text>
+<text text-anchor="middle" x="377.37" y="-191.58" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- fun.14 -->
+<g id="node3" class="node">
+<title>fun.14</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="233.34" cy="-282.47" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="233.34" y="-286.62" font-family="Menlo" font-size="13.00">fun.14</text>
+<text text-anchor="middle" x="233.34" y="-270.12" font-family="Menlo" font-size="13.00">%rsi</text>
+</g>
+<!-- fun.13&#45;&#45;fun.14 -->
+<g id="edge7" class="edge">
+<title>fun.13&#45;&#45;fun.14</title>
+<path fill="none" stroke="#666666" d="M347.87,-220.01C323.02,-233.57 287.64,-252.86 262.79,-266.41"/>
+</g>
+<!-- n -->
+<g id="node6" class="node">
+<title>n</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="439.88" cy="-316.7" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="439.88" y="-320.85" font-family="Menlo" font-size="13.00">n</text>
+<text text-anchor="middle" x="439.88" y="-304.35" font-family="Menlo" font-size="13.00">%rdx</text>
+</g>
+<!-- fun.13&#45;&#45;n -->
+<g id="edge8" class="edge">
+<title>fun.13&#45;&#45;n</title>
+<path fill="none" stroke="#666666" d="M391.55,-229.52C402.07,-248.49 416.31,-274.18 426.61,-292.75"/>
+</g>
+<!-- start -->
+<g id="node8" class="node">
+<title>start</title>
+<ellipse fill="#e6dcf3" stroke="black" cx="296.47" cy="-436.63" rx="57.11" ry="27.41"/>
+<text text-anchor="middle" x="296.47" y="-440.78" font-family="Menlo" font-size="13.00">start</text>
+<text text-anchor="middle" x="296.47" y="-424.28" font-family="Menlo" font-size="13.00">root stack</text>
+</g>
+<!-- fun.13&#45;&#45;start -->
+<g id="edge12" class="edge">
+<title>fun.13&#45;&#45;start</title>
+<path fill="none" stroke="#666666" d="M368.09,-230.62C352.61,-275.15 321.67,-364.13 306.02,-409.17"/>
+</g>
+<!-- reg rdi -->
+<g id="node13" class="node">
+<title>reg rdi</title>
+<polygon fill="#d6e6f7" stroke="black" points="525.38,-100.65 471.38,-100.65 471.38,-64.65 525.38,-64.65 525.38,-100.65"/>
+<text text-anchor="middle" x="498.38" y="-78.55" font-family="Menlo" font-size="13.00">%rdi</text>
+</g>
+<!-- fun.13&#45;&#45;reg rdi -->
+<g id="edge9" class="edge">
+<title>fun.13&#45;&#45;reg rdi</title>
+<path fill="none" stroke="#666666" d="M399.28,-181.97C422.44,-158.76 458.54,-122.58 480.18,-100.89"/>
+</g>
+<!-- reg rdx -->
+<g id="node14" class="node">
+<title>reg rdx</title>
+<polygon fill="#d6e6f7" stroke="black" points="278.74,-36 224.74,-36 224.74,0 278.74,0 278.74,-36"/>
+<text text-anchor="middle" x="251.74" y="-13.9" font-family="Menlo" font-size="13.00">%rdx</text>
+</g>
+<!-- fun.13&#45;&#45;reg rdx -->
+<g id="edge10" class="edge">
+<title>fun.13&#45;&#45;reg rdx</title>
+<path fill="none" stroke="#666666" d="M360.68,-179.24C335.12,-141.41 286.84,-69.95 264.14,-36.34"/>
+</g>
+<!-- reg rsi -->
+<g id="node15" class="node">
+<title>reg rsi</title>
+<polygon fill="#d6e6f7" stroke="black" points="655.36,-204.21 601.36,-204.21 601.36,-168.21 655.36,-168.21 655.36,-204.21"/>
+<text text-anchor="middle" x="628.36" y="-182.11" font-family="Menlo" font-size="13.00">%rsi</text>
+</g>
+<!-- fun.13&#45;&#45;reg rsi -->
+<g id="edge11" class="edge">
+<title>fun.13&#45;&#45;reg rsi</title>
+<path fill="none" stroke="#666666" d="M413.59,-201.37C464.37,-197.79 555.56,-191.35 601.03,-188.14"/>
+</g>
+<!-- fun.14&#45;&#45;n -->
+<g id="edge13" class="edge">
+<title>fun.14&#45;&#45;n</title>
+<path fill="none" stroke="#666666" d="M268.85,-288.35C309.79,-295.14 376.18,-306.14 413.05,-312.25"/>
+</g>
+<!-- fun.14&#45;&#45;start -->
+<g id="edge14" class="edge">
+<title>fun.14&#45;&#45;start</title>
+<path fill="none" stroke="#666666" d="M244.19,-308.97C255.69,-337.03 273.74,-381.11 285.34,-409.44"/>
+</g>
+<!-- init.4&#45;&#45;init.5 -->
+<g id="edge15" class="edge">
+<title>init.4&#45;&#45;init.5</title>
+<path fill="none" stroke="#666666" d="M363.19,-841.85C382.05,-838.46 405.22,-834.29 424.09,-830.89"/>
+</g>
+<!-- tmp.12 -->
+<g id="node9" class="node">
+<title>tmp.12</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="541.66" cy="-974.59" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="541.66" y="-978.74" font-family="Menlo" font-size="13.00">tmp.12</text>
+<text text-anchor="middle" x="541.66" y="-962.24" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- init.4&#45;&#45;tmp.12 -->
+<g id="edge16" class="edge">
+<title>init.4&#45;&#45;tmp.12</title>
+<path fill="none" stroke="#666666" d="M356.34,-864.98C397.21,-889.15 472.23,-933.53 513.17,-957.74"/>
+</g>
+<!-- init.5&#45;&#45;tmp.12 -->
+<g id="edge17" class="edge">
+<title>init.5&#45;&#45;tmp.12</title>
+<path fill="none" stroke="#666666" d="M473.37,-849.99C488.49,-877.58 512.49,-921.37 527.64,-949.01"/>
+</g>
+<!-- n&#45;&#45;start -->
+<g id="edge19" class="edge">
+<title>n&#45;&#45;start</title>
+<path fill="none" stroke="#666666" d="M418.72,-334.39C393.95,-355.11 352.79,-389.53 325.16,-412.64"/>
+</g>
+<!-- n&#45;&#45;reg rdi -->
+<g id="edge18" class="edge">
+<title>n&#45;&#45;reg rdi</title>
+<path fill="none" stroke="#666666" d="M446.59,-289.85C458.63,-241.7 483.57,-141.88 493.83,-100.85"/>
+</g>
+<!-- p -->
+<g id="node7" class="node">
+<title>p</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="495" cy="-495.41" rx="27" ry="27.41"/>
+<text text-anchor="middle" x="495" y="-499.56" font-family="Menlo" font-size="13.00">p</text>
+<text text-anchor="middle" x="495" y="-483.06" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- tmp.15 -->
+<g id="node10" class="node">
+<title>tmp.15</title>
+<ellipse fill="#d6e6f7" stroke="black" cx="139.89" cy="-755.41" rx="35.89" ry="27.41"/>
+<text text-anchor="middle" x="139.89" y="-759.56" font-family="Menlo" font-size="13.00">tmp.15</text>
+<text text-anchor="middle" x="139.89" y="-743.06" font-family="Menlo" font-size="13.00">%rcx</text>
+</g>
+<!-- all callee&#45;saved -->
+<g id="node11" class="node">
+<title>all callee&#45;saved</title>
+<polygon fill="#fbe0c3" stroke="black" stroke-width="2" points="125.76,-470.69 0,-470.69 0,-431.93 125.76,-431.93 125.76,-470.69"/>
+<text text-anchor="middle" x="62.88" y="-455.46" font-family="Menlo" font-size="13.00">all callee&#45;saved</text>
+<text text-anchor="middle" x="62.88" y="-438.96" font-family="Menlo" font-size="13.00">rbx r12 r13 r14</text>
+</g>
+<!-- all callee&#45;saved&#45;&#45;start -->
+<g id="edge1" class="edge">
+<title>all callee&#45;saved&#45;&#45;start</title>
+<path fill="none" stroke="#666666" d="M126.71,-447.3C161.97,-445.08 205.39,-442.35 239.5,-440.21"/>
+</g>
+<!-- all caller&#45;saved -->
+<g id="node12" class="node">
+<title>all caller&#45;saved</title>
+<polygon fill="#d6e6f7" stroke="black" stroke-width="2" points="452.53,-663.84 259.27,-663.84 259.27,-625.08 452.53,-625.08 452.53,-663.84"/>
+<text text-anchor="middle" x="355.9" y="-648.61" font-family="Menlo" font-size="13.00">all caller&#45;saved</text>
+<text text-anchor="middle" x="355.9" y="-632.11" font-family="Menlo" font-size="13.00">rcx rdx rsi rdi r8 r9 r10</text>
+</g>
+<!-- all caller&#45;saved&#45;&#45;init.4 -->
+<g id="edge2" class="edge">
+<title>all caller&#45;saved&#45;&#45;init.4</title>
+<path fill="none" stroke="#666666" d="M353.12,-664.74C348.08,-701.48 337.44,-779.07 331.75,-820.59"/>
+</g>
+<!-- all caller&#45;saved&#45;&#45;init.5 -->
+<g id="edge3" class="edge">
+<title>all caller&#45;saved&#45;&#45;init.5</title>
+<path fill="none" stroke="#666666" d="M367.57,-664.77C386.55,-697.79 424.07,-763.05 444.8,-799.1"/>
+</g>
+<!-- all caller&#45;saved&#45;&#45;start -->
+<g id="edge4" class="edge">
+<title>all caller&#45;saved&#45;&#45;start</title>
+<path fill="none" stroke="#666666" d="M350.09,-624.15C339.37,-586.67 316.47,-506.57 304.36,-464.21"/>
+</g>
+</g>
+</svg>
+</div></div>
+      </div>
+    </div>
+</section>
+<section class="slide" id="p11" data-name="assign_homes">
+  <header>
+    <h1><span class="num">11/13</span> assign_homes <span class="ok">output ✓</span></h1>
+    <p class="note">Liveness, interference and graph coloring, per function. Variables live across a call interfere with the caller-saved registers; tuples live across a call go to the root stack.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>select_instructions</h2><pre><div class="ln">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, alloc.0</div><div class="ln chg">      movq alloc.0, %r11</div><div class="ln chg">      movq init.1, 8(%r11)</div><div class="ln chg">      movq alloc.0, %r11</div><div class="ln chg">      movq init.2, 16(%r11)</div><div class="ln chg">      movq alloc.0, %rax</div><div class="ln">      jmp _fib_step_conclusion</div><div class="ln">block.17:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.16</div><div class="ln">fib_step_start:</div><div class="ln chg">      movq %rdi, p</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 16(%r11), init.1</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 8(%r11), tmp.6</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 16(%r11), tmp.7</div><div class="ln chg">      movq tmp.6, init.2</div><div class="ln chg">      addq tmp.7, init.2</div><div class="ln chg">      movq _free_ptr(%rip), tmp.8</div><div class="ln chg">      addq $24, tmp.8</div><div class="ln chg">      cmpq _fromspace_end(%rip), tmp.8</div><div class="ln">      jl _block.16</div><div class="ln">      jmp _block.17</div><div class="ln">&nbsp;</div><div class="ln">  def iterate() -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln chg">      movq x, %rax</div><div class="ln">      jmp _iterate_conclusion</div><div class="ln">block.20:</div><div class="ln chg">      leaq _iterate(%rip), fun.9</div><div class="ln chg">      movq n, tmp.10</div><div class="ln chg">      subq $1, tmp.10</div><div class="ln chg">      movq x, %rdi</div><div class="ln chg">      callq *f</div><div class="ln chg">      movq %rax, tmp.11</div><div class="ln chg">      movq f, %rdi</div><div class="ln chg">      movq tmp.10, %rsi</div><div class="ln chg">      movq tmp.11, %rdx</div><div class="ln chg">      tailjmp fun.9</div><div class="ln">iterate_start:</div><div class="ln chg">      movq %rdi, f</div><div class="ln chg">      movq %rsi, n</div><div class="ln chg">      movq %rdx, x</div><div class="ln chg">      cmpq $0, n</div><div class="ln">      je _block.19</div><div class="ln">      jmp _block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, alloc.3</div><div class="ln chg">      movq alloc.3, %r11</div><div class="ln chg">      movq init.4, 8(%r11)</div><div class="ln chg">      movq alloc.3, %r11</div><div class="ln chg">      movq init.5, 16(%r11)</div><div class="ln chg">      movq alloc.3, start</div><div class="ln">      callq _read_int</div><div class="ln chg">      movq %rax, n</div><div class="ln chg">      leaq _iterate(%rip), fun.13</div><div class="ln chg">      leaq _fib_step(%rip), fun.14</div><div class="ln chg">      movq fun.14, %rdi</div><div class="ln chg">      movq n, %rsi</div><div class="ln chg">      movq start, %rdx</div><div class="ln chg">      callq *fun.13</div><div class="ln chg">      movq %rax, p</div><div class="ln chg">      movq p, %r11</div><div class="ln chg">      movq 8(%r11), tmp.15</div><div class="ln chg">      movq tmp.15, %rdi</div><div class="ln">      callq _print_int</div><div class="ln">      movq $0, %rax</div><div class="ln">      jmp _main_conclusion</div><div class="ln">block.22:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.21</div><div class="ln">main_start:</div><div class="ln chg">      movq $0, init.4</div><div class="ln chg">      movq $1, init.5</div><div class="ln chg">      movq _free_ptr(%rip), tmp.12</div><div class="ln chg">      addq $24, tmp.12</div><div class="ln chg">      cmpq _fromspace_end(%rip), tmp.12</div><div class="ln">      jl _block.21</div><div class="ln">      jmp _block.22</div></pre></div>
+    <div class="col"><h2>assign_homes</h2><pre><div class="ln">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, %rcx</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq %r12, 8(%r11)</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq %rbx, 16(%r11)</div><div class="ln chg">      movq %rcx, %rax</div><div class="ln">      jmp _fib_step_conclusion</div><div class="ln">block.17:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.16</div><div class="ln">fib_step_start:</div><div class="ln chg">      movq %rdi, %rcx</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq 16(%r11), %r12</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq 8(%r11), %rdx</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq 16(%r11), %rcx</div><div class="ln chg">      movq %rdx, %rbx</div><div class="ln chg">      addq %rcx, %rbx</div><div class="ln chg">      movq _free_ptr(%rip), %rcx</div><div class="ln chg">      addq $24, %rcx</div><div class="ln chg">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.16</div><div class="ln">      jmp _block.17</div><div class="ln">&nbsp;</div><div class="ln">  def iterate() -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln chg">      movq %rdx, %rax</div><div class="ln">      jmp _iterate_conclusion</div><div class="ln">block.20:</div><div class="ln chg">      leaq _iterate(%rip), %r12</div><div class="ln chg">      movq %rcx, %r13</div><div class="ln chg">      subq $1, %r13</div><div class="ln chg">      movq %rdx, %rdi</div><div class="ln chg">      callq *%rbx</div><div class="ln chg">      movq %rax, %rcx</div><div class="ln chg">      movq %rbx, %rdi</div><div class="ln chg">      movq %r13, %rsi</div><div class="ln chg">      movq %rcx, %rdx</div><div class="ln chg">      tailjmp %r12</div><div class="ln">iterate_start:</div><div class="ln chg">      movq %rdi, %rbx</div><div class="ln chg">      movq %rsi, %rcx</div><div class="ln chg">      movq %rdx, %rdx</div><div class="ln chg">      cmpq $0, %rcx</div><div class="ln">      je _block.19</div><div class="ln">      jmp _block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln chg">      movq %r11, %rcx</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq %rbx, 8(%r11)</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq %r12, 16(%r11)</div><div class="ln chg">      movq %rcx, -8(%r15)</div><div class="ln">      callq _read_int</div><div class="ln chg">      movq %rax, %rdx</div><div class="ln chg">      leaq _iterate(%rip), %rcx</div><div class="ln chg">      leaq _fib_step(%rip), %rsi</div><div class="ln chg">      movq %rsi, %rdi</div><div class="ln chg">      movq %rdx, %rsi</div><div class="ln chg">      movq -8(%r15), %rdx</div><div class="ln chg">      callq *%rcx</div><div class="ln chg">      movq %rax, %rcx</div><div class="ln chg">      movq %rcx, %r11</div><div class="ln chg">      movq 8(%r11), %rcx</div><div class="ln chg">      movq %rcx, %rdi</div><div class="ln">      callq _print_int</div><div class="ln">      movq $0, %rax</div><div class="ln">      jmp _main_conclusion</div><div class="ln">block.22:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.21</div><div class="ln">main_start:</div><div class="ln chg">      movq $0, %rbx</div><div class="ln chg">      movq $1, %r12</div><div class="ln chg">      movq _free_ptr(%rip), %rcx</div><div class="ln chg">      addq $24, %rcx</div><div class="ln chg">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.21</div><div class="ln">      jmp _block.22</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p12" data-name="patch_instructions">
+  <header>
+    <h1><span class="num">12/13</span> patch_instructions <span class="ok">output ✓</span></h1>
+    <p class="note">Fixes instructions with two memory operands, and moves a tail-jump target into <code>rax</code>.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>assign_homes</h2><pre><div class="ln">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 16(%r11)</div><div class="ln">      movq %rcx, %rax</div><div class="ln">      jmp _fib_step_conclusion</div><div class="ln">block.17:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.16</div><div class="ln">fib_step_start:</div><div class="ln">      movq %rdi, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %r12</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rdx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %rcx</div><div class="ln">      movq %rdx, %rbx</div><div class="ln">      addq %rcx, %rbx</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.16</div><div class="ln">      jmp _block.17</div><div class="ln">&nbsp;</div><div class="ln">  def iterate() -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln">      movq %rdx, %rax</div><div class="ln">      jmp _iterate_conclusion</div><div class="ln">block.20:</div><div class="ln">      leaq _iterate(%rip), %r12</div><div class="ln">      movq %rcx, %r13</div><div class="ln">      subq $1, %r13</div><div class="ln">      movq %rdx, %rdi</div><div class="ln">      callq *%rbx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rbx, %rdi</div><div class="ln">      movq %r13, %rsi</div><div class="ln">      movq %rcx, %rdx</div><div class="ln chg">      tailjmp %r12</div><div class="ln gap">&nbsp;</div><div class="ln">iterate_start:</div><div class="ln">      movq %rdi, %rbx</div><div class="ln">      movq %rsi, %rcx</div><div class="ln del">      movq %rdx, %rdx</div><div class="ln">      cmpq $0, %rcx</div><div class="ln">      je _block.19</div><div class="ln">      jmp _block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 16(%r11)</div><div class="ln">      movq %rcx, -8(%r15)</div><div class="ln">      callq _read_int</div><div class="ln">      movq %rax, %rdx</div><div class="ln">      leaq _iterate(%rip), %rcx</div><div class="ln">      leaq _fib_step(%rip), %rsi</div><div class="ln">      movq %rsi, %rdi</div><div class="ln">      movq %rdx, %rsi</div><div class="ln">      movq -8(%r15), %rdx</div><div class="ln">      callq *%rcx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rcx</div><div class="ln">      movq %rcx, %rdi</div><div class="ln">      callq _print_int</div><div class="ln">      movq $0, %rax</div><div class="ln">      jmp _main_conclusion</div><div class="ln">block.22:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.21</div><div class="ln">main_start:</div><div class="ln">      movq $0, %rbx</div><div class="ln">      movq $1, %r12</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.21</div><div class="ln">      jmp _block.22</div></pre></div>
+    <div class="col"><h2>patch_instructions</h2><pre><div class="ln">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 16(%r11)</div><div class="ln">      movq %rcx, %rax</div><div class="ln">      jmp _fib_step_conclusion</div><div class="ln">block.17:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.16</div><div class="ln">fib_step_start:</div><div class="ln">      movq %rdi, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %r12</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rdx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %rcx</div><div class="ln">      movq %rdx, %rbx</div><div class="ln">      addq %rcx, %rbx</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.16</div><div class="ln">      jmp _block.17</div><div class="ln">&nbsp;</div><div class="ln">  def iterate() -&gt; tuple[int,int]:</div><div class="ln">block.18:</div><div class="ln">block.19:</div><div class="ln">      movq %rdx, %rax</div><div class="ln">      jmp _iterate_conclusion</div><div class="ln">block.20:</div><div class="ln">      leaq _iterate(%rip), %r12</div><div class="ln">      movq %rcx, %r13</div><div class="ln">      subq $1, %r13</div><div class="ln">      movq %rdx, %rdi</div><div class="ln">      callq *%rbx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rbx, %rdi</div><div class="ln">      movq %r13, %rsi</div><div class="ln">      movq %rcx, %rdx</div><div class="ln chg">      movq %r12, %rax</div><div class="ln chg">      tailjmp %rax</div><div class="ln">iterate_start:</div><div class="ln">      movq %rdi, %rbx</div><div class="ln">      movq %rsi, %rcx</div><div class="ln gap">&nbsp;</div><div class="ln">      cmpq $0, %rcx</div><div class="ln">      je _block.19</div><div class="ln">      jmp _block.20</div><div class="ln">&nbsp;</div><div class="ln">  def main() -&gt; int:</div><div class="ln">block.21:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 16(%r11)</div><div class="ln">      movq %rcx, -8(%r15)</div><div class="ln">      callq _read_int</div><div class="ln">      movq %rax, %rdx</div><div class="ln">      leaq _iterate(%rip), %rcx</div><div class="ln">      leaq _fib_step(%rip), %rsi</div><div class="ln">      movq %rsi, %rdi</div><div class="ln">      movq %rdx, %rsi</div><div class="ln">      movq -8(%r15), %rdx</div><div class="ln">      callq *%rcx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rcx</div><div class="ln">      movq %rcx, %rdi</div><div class="ln">      callq _print_int</div><div class="ln">      movq $0, %rax</div><div class="ln">      jmp _main_conclusion</div><div class="ln">block.22:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.21</div><div class="ln">main_start:</div><div class="ln">      movq $0, %rbx</div><div class="ln">      movq $1, %r12</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.21</div><div class="ln">      jmp _block.22</div></pre></div>
+  </div>
+</section>
+<section class="slide" id="p13" data-name="prelude_and_conclusion">
+  <header>
+    <h1><span class="num">13/13</span> prelude_and_conclusion <span class="ok">output ✓</span></h1>
+    <p class="note">Each function gets its prelude (save callee-saved registers, frame, root stack) and conclusion; a <code>TailJump</code> runs the conclusion and then <code>jmp *</code>.</p>
+  </header>
+  <div class="cols">
+    <div class="col"><h2>patch_instructions</h2><pre><div class="ln chg">  def fib_step() -&gt; tuple[int,int]:</div><div class="ln">block.16:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 16(%r11)</div><div class="ln">      movq %rcx, %rax</div><div class="ln">      jmp _fib_step_conclusion</div><div class="ln gap">&nbsp;</div><div class="ln">block.17:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.16</div><div class="ln gap">&nbsp;</div><div class="ln">fib_step_start:</div><div class="ln">      movq %rdi, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %r12</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rdx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 16(%r11), %rcx</div><div class="ln">      movq %rdx, %rbx</div><div class="ln">      addq %rcx, %rbx</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.16</div><div class="ln">      jmp _block.17</div><div class="ln chg">&nbsp;</div><div class="ln chg">  def iterate() -&gt; tuple[int,int]:</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">block.18:</div><div class="ln gap">&nbsp;</div><div class="ln">block.19:</div><div class="ln">      movq %rdx, %rax</div><div class="ln">      jmp _iterate_conclusion</div><div class="ln gap">&nbsp;</div><div class="ln">block.20:</div><div class="ln">      leaq _iterate(%rip), %r12</div><div class="ln">      movq %rcx, %r13</div><div class="ln">      subq $1, %r13</div><div class="ln">      movq %rdx, %rdi</div><div class="ln">      callq *%rbx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rbx, %rdi</div><div class="ln">      movq %r13, %rsi</div><div class="ln">      movq %rcx, %rdx</div><div class="ln">      movq %r12, %rax</div><div class="ln chg">      tailjmp %rax</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">iterate_start:</div><div class="ln">      movq %rdi, %rbx</div><div class="ln">      movq %rsi, %rcx</div><div class="ln">      cmpq $0, %rcx</div><div class="ln">      je _block.19</div><div class="ln">      jmp _block.20</div><div class="ln chg">&nbsp;</div><div class="ln chg">  def main() -&gt; int:</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln">block.21:</div><div class="ln">      movq _free_ptr(%rip), %r11</div><div class="ln">      addq $24, _free_ptr(%rip)</div><div class="ln">      movq $5, 0(%r11)</div><div class="ln">      movq %r11, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %rbx, 8(%r11)</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq %r12, 16(%r11)</div><div class="ln">      movq %rcx, -8(%r15)</div><div class="ln">      callq _read_int</div><div class="ln">      movq %rax, %rdx</div><div class="ln">      leaq _iterate(%rip), %rcx</div><div class="ln">      leaq _fib_step(%rip), %rsi</div><div class="ln">      movq %rsi, %rdi</div><div class="ln">      movq %rdx, %rsi</div><div class="ln">      movq -8(%r15), %rdx</div><div class="ln">      callq *%rcx</div><div class="ln">      movq %rax, %rcx</div><div class="ln">      movq %rcx, %r11</div><div class="ln">      movq 8(%r11), %rcx</div><div class="ln">      movq %rcx, %rdi</div><div class="ln">      callq _print_int</div><div class="ln">      movq $0, %rax</div><div class="ln">      jmp _main_conclusion</div><div class="ln gap">&nbsp;</div><div class="ln">block.22:</div><div class="ln">      movq %r15, %rdi</div><div class="ln">      movq $24, %rsi</div><div class="ln">      callq _collect</div><div class="ln">      jmp _block.21</div><div class="ln gap">&nbsp;</div><div class="ln">main_start:</div><div class="ln">      movq $0, %rbx</div><div class="ln">      movq $1, %r12</div><div class="ln">      movq _free_ptr(%rip), %rcx</div><div class="ln">      addq $24, %rcx</div><div class="ln">      cmpq _fromspace_end(%rip), %rcx</div><div class="ln">      jl _block.21</div><div class="ln">      jmp _block.22</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div><div class="ln gap">&nbsp;</div></pre></div>
+    <div class="col"><h2>prelude_and_conclusion</h2><pre><div class="ln chg">.align 16</div><div class="ln">_block.16:</div><div class="ln">    movq _free_ptr(%rip), %r11</div><div class="ln">    addq $24, _free_ptr(%rip)</div><div class="ln">    movq $5, 0(%r11)</div><div class="ln">    movq %r11, %rcx</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq %r12, 8(%r11)</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq %rbx, 16(%r11)</div><div class="ln">    movq %rcx, %rax</div><div class="ln">    jmp _fib_step_conclusion</div><div class="ln add">.align 16</div><div class="ln">_block.17:</div><div class="ln">    movq %r15, %rdi</div><div class="ln">    movq $24, %rsi</div><div class="ln">    callq _collect</div><div class="ln">    jmp _block.16</div><div class="ln add">.align 16</div><div class="ln">_fib_step_start:</div><div class="ln">    movq %rdi, %rcx</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq 16(%r11), %r12</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq 8(%r11), %rdx</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq 16(%r11), %rcx</div><div class="ln">    movq %rdx, %rbx</div><div class="ln">    addq %rcx, %rbx</div><div class="ln">    movq _free_ptr(%rip), %rcx</div><div class="ln">    addq $24, %rcx</div><div class="ln">    cmpq _fromspace_end(%rip), %rcx</div><div class="ln">    jl _block.16</div><div class="ln">    jmp _block.17</div><div class="ln chg">.align 16</div><div class="ln chg">_fib_step:</div><div class="ln chg">    pushq %rbp</div><div class="ln chg">    movq %rsp, %rbp</div><div class="ln chg">    pushq %r12</div><div class="ln chg">    pushq %rbx</div><div class="ln chg">    subq $0, %rsp</div><div class="ln chg">    jmp _fib_step_start</div><div class="ln chg">.align 16</div><div class="ln chg">_fib_step_conclusion:</div><div class="ln chg">    subq $0, %r15</div><div class="ln chg">    addq $0, %rsp</div><div class="ln chg">    popq %rbx</div><div class="ln chg">    popq %r12</div><div class="ln chg">    popq %rbp</div><div class="ln chg">    retq</div><div class="ln chg">.align 16</div><div class="ln">_block.18:</div><div class="ln add">.align 16</div><div class="ln">_block.19:</div><div class="ln">    movq %rdx, %rax</div><div class="ln">    jmp _iterate_conclusion</div><div class="ln add">.align 16</div><div class="ln">_block.20:</div><div class="ln">    leaq _iterate(%rip), %r12</div><div class="ln">    movq %rcx, %r13</div><div class="ln">    subq $1, %r13</div><div class="ln">    movq %rdx, %rdi</div><div class="ln">    callq *%rbx</div><div class="ln">    movq %rax, %rcx</div><div class="ln">    movq %rbx, %rdi</div><div class="ln">    movq %r13, %rsi</div><div class="ln">    movq %rcx, %rdx</div><div class="ln">    movq %r12, %rax</div><div class="ln chg">    subq $0, %r15</div><div class="ln chg">    addq $8, %rsp</div><div class="ln chg">    popq %r12</div><div class="ln chg">    popq %rbx</div><div class="ln chg">    popq %r13</div><div class="ln chg">    popq %rbp</div><div class="ln chg">    jmp *%rax</div><div class="ln chg">.align 16</div><div class="ln">_iterate_start:</div><div class="ln">    movq %rdi, %rbx</div><div class="ln">    movq %rsi, %rcx</div><div class="ln">    cmpq $0, %rcx</div><div class="ln">    je _block.19</div><div class="ln">    jmp _block.20</div><div class="ln chg">.align 16</div><div class="ln chg">_iterate:</div><div class="ln chg">    pushq %rbp</div><div class="ln chg">    movq %rsp, %rbp</div><div class="ln chg">    pushq %r13</div><div class="ln chg">    pushq %rbx</div><div class="ln chg">    pushq %r12</div><div class="ln chg">    subq $8, %rsp</div><div class="ln chg">    jmp _iterate_start</div><div class="ln chg">.align 16</div><div class="ln chg">_iterate_conclusion:</div><div class="ln chg">    subq $0, %r15</div><div class="ln chg">    addq $8, %rsp</div><div class="ln chg">    popq %r12</div><div class="ln chg">    popq %rbx</div><div class="ln chg">    popq %r13</div><div class="ln chg">    popq %rbp</div><div class="ln chg">    retq</div><div class="ln chg">.align 16</div><div class="ln">_block.21:</div><div class="ln">    movq _free_ptr(%rip), %r11</div><div class="ln">    addq $24, _free_ptr(%rip)</div><div class="ln">    movq $5, 0(%r11)</div><div class="ln">    movq %r11, %rcx</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq %rbx, 8(%r11)</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq %r12, 16(%r11)</div><div class="ln">    movq %rcx, -8(%r15)</div><div class="ln">    callq _read_int</div><div class="ln">    movq %rax, %rdx</div><div class="ln">    leaq _iterate(%rip), %rcx</div><div class="ln">    leaq _fib_step(%rip), %rsi</div><div class="ln">    movq %rsi, %rdi</div><div class="ln">    movq %rdx, %rsi</div><div class="ln">    movq -8(%r15), %rdx</div><div class="ln">    callq *%rcx</div><div class="ln">    movq %rax, %rcx</div><div class="ln">    movq %rcx, %r11</div><div class="ln">    movq 8(%r11), %rcx</div><div class="ln">    movq %rcx, %rdi</div><div class="ln">    callq _print_int</div><div class="ln">    movq $0, %rax</div><div class="ln">    jmp _main_conclusion</div><div class="ln add">.align 16</div><div class="ln">_block.22:</div><div class="ln">    movq %r15, %rdi</div><div class="ln">    movq $24, %rsi</div><div class="ln">    callq _collect</div><div class="ln">    jmp _block.21</div><div class="ln add">.align 16</div><div class="ln">_main_start:</div><div class="ln">    movq $0, %rbx</div><div class="ln">    movq $1, %r12</div><div class="ln">    movq _free_ptr(%rip), %rcx</div><div class="ln">    addq $24, %rcx</div><div class="ln">    cmpq _fromspace_end(%rip), %rcx</div><div class="ln">    jl _block.21</div><div class="ln">    jmp _block.22</div><div class="ln add">.globl _main</div><div class="ln add">.align 16</div><div class="ln add">_main:</div><div class="ln add">    pushq %rbp</div><div class="ln add">    movq %rsp, %rbp</div><div class="ln add">    pushq %r12</div><div class="ln add">    pushq %rbx</div><div class="ln add">    subq $0, %rsp</div><div class="ln add">    movq $65536, %rdi</div><div class="ln add">    movq $65536, %rsi</div><div class="ln add">    callq _initialize</div><div class="ln add">    movq _rootstack_begin(%rip), %r15</div><div class="ln add">    movq $0, 0(%r15)</div><div class="ln add">    addq $8, %r15</div><div class="ln add">    jmp _main_start</div><div class="ln add">.align 16</div><div class="ln add">_main_conclusion:</div><div class="ln add">    subq $8, %r15</div><div class="ln add">    addq $0, %rsp</div><div class="ln add">    popq %rbx</div><div class="ln add">    popq %r12</div><div class="ln add">    popq %rbp</div><div class="ln add">    retq</div></pre></div>
+  </div>
+</section>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const pick = document.getElementById('pick');
+  let cur = 0;
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => s.classList.toggle('on', k === cur));
+    pick.value = cur + 1;
+    history.replaceState(null, '', '#' + slides[cur].dataset.name);
+  }
+  const fromHash = slides.findIndex(s => '#' + s.dataset.name === location.hash);
+  show(fromHash < 0 ? 0 : fromHash);
+  pick.onchange = () => show(pick.value - 1);
+  document.querySelectorAll('.ftab').forEach(b => b.onclick = () => {
+    const slide = b.closest('.slide');
+    slide.querySelectorAll('.ftab, .fpane').forEach(x =>
+      x.classList.toggle('on', x.dataset.f === b.dataset.f));
+  });
+  document.getElementById('prev').onclick = () => show(cur - 1);
+  document.getElementById('next').onclick = () => show(cur + 1);
+  let fs = 17;
+  const setFs = d => { fs = Math.max(10, fs + d);
+    document.documentElement.style.setProperty('--fs', fs + 'px'); };
+  document.getElementById('smaller').onclick = () => setFs(-1);
+  document.getElementById('bigger').onclick = () => setFs(1);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { show(cur + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { show(cur - 1); e.preventDefault(); }
+    if (e.key === '+' || e.key === '=') setFs(1);
+    if (e.key === '-') setFs(-1);
+  });
+</script>
+</body>
+</html>
